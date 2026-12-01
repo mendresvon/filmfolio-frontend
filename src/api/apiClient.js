@@ -1,7 +1,13 @@
 import axios from "axios";
 
+const productionOrigin = "https://filmfolio-mu.vercel.app";
+const defaultApiUrl = globalThis.location?.origin === productionOrigin
+  ? "https://filmfolio-backend-844640170690.asia-east1.run.app/api"
+  : "/api";
+
 const apiClient = axios.create({
-  baseURL: "https://filmfolio-backend-844640170690.asia-east1.run.app/api",
+  baseURL: import.meta.env?.VITE_API_URL?.trim() || defaultApiUrl,
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },

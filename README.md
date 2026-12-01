@@ -30,15 +30,19 @@ src/
 ## Running Locally
 
 Requires the [backend](https://github.com/mendresvon/filmfolio-backend) running (default `http://localhost:3001`).
+Use Node.js 24 LTS. With nvm, run `nvm install` to select the version in `.nvmrc`.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Opens at `http://localhost:5173`.
+Open `http://localhost:5173`. Vite forwards `/api` requests to the local backend. To use another API, set `VITE_API_URL` in `.env.local` or in the environment that builds the app. Include the `/api` suffix.
+
+The [public deployment](https://filmfolio-mu.vercel.app/) uses the Cloud Run API by default. For Vercel previews, set `VITE_API_URL` to a staging API in the Preview environment. Each deployed preview uses its own environment setting.
 
 ```bash
 npm run build     # production build
 npm run lint       # ESLint
+npm test           # API and session unit tests
 ```

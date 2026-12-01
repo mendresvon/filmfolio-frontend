@@ -14,34 +14,35 @@ const DashboardPage = () => {
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWatchlist, setEditingWatchlist] = useState(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const fetchWatchlists = async () => {
       try {
         const data = await getWatchlists();
-        setWatchlists(data);
-        setError(null);
+        if (active) setWatchlists(data);
       } catch (error) {
         console.error("Failed to fetch watchlists", error);
-        setError("Could not load your watchlists.");
+        if (active) setError("Could not load your watchlists.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchWatchlists();
-  }, []);
+    return () => { active = false; };
+  }, [reload]);
 
   const handleWatchlistCreated = (newWatchlist) => {
-    const watchlistWithMovies = { ...newWatchlist, movies: [] };
-    setWatchlists([...watchlists, watchlistWithMovies]);
+    setWatchlists((lists) => [...lists, newWatchlist]);
   };
 
   const handleDeleteWatchlist = async (watchlistId) => {
     if (window.confirm("Are you sure you want to delete this watchlist?")) {
       try {
         await deleteWatchlist(watchlistId);
-        setWatchlists(watchlists.filter((list) => list._id !== watchlistId));
+        setWatchlists((lists) => lists.filter((list) => list._id !== watchlistId));
       } catch (err) {
         console.error("Failed to delete watchlist:", err);
         alert("Could not delete the watchlist.");
@@ -50,8 +51,8 @@ const DashboardPage = () => {
   };
 
   const handleWatchlistUpdated = (updatedWatchlist) => {
-    setWatchlists(
-      watchlists.map((list) => (list._id === updatedWatchlist._id ? updatedWatchlist : list))
+    setWatchlists((lists) =>
+      lists.map((list) => (list._id === updatedWatchlist._id ? updatedWatchlist : list))
     );
   };
 
@@ -82,7 +83,7 @@ const DashboardPage = () => {
 
         <div className="flex justify-between items-center mb-8 pb-4 border-b border-glass-border max-md:flex-col max-md:items-start max-md:gap-4">
           <h2 className="text-3xl font-medium text-text-headings m-0 p-0 border-none">Your Watchlists</h2>
-          <Button onClick={() => setIsModalOpen(true)}>
+          <Button onClick={() => setIsModalOpen(true)} disabled={loading || Boolean(error)}>
             <FiPlus /> Create New
           </Button>
         </div>
@@ -92,7 +93,18 @@ const DashboardPage = () => {
             <Loader />
           </div>
         )}
-        {error && <p className="text-center text-error">{error}</p>}
+        {error && (
+          <div className="flex flex-col items-center gap-4">
+            <p role="alert" className="text-center text-error">{error}</p>
+            <Button onClick={() => {
+              setError(null);
+              setLoading(true);
+              setReload((count) => count + 1);
+            }}>
+              Try again
+            </Button>
+          </div>
+        )}
 
         {!loading && !error && watchlists.length === 0 && (
           <p className="text-center py-16 text-text-primary opacity-70">

@@ -47,7 +47,7 @@ const AppContent = () => {
           />
           <Route
             path="/watchlist/:id"
-            element={<ProtectedRoute><AnimatedLayout><WatchlistDetailPage /></AnimatedLayout></ProtectedRoute>}
+            element={<ProtectedRoute><AnimatedLayout><WatchlistDetailPage key={location.pathname} /></AnimatedLayout></ProtectedRoute>}
           />
         </Routes>
       </main>

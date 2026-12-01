@@ -61,13 +61,20 @@ export const removeMovieFromWatchlist = async (watchlistId, movieId) => {
 
 // search functions
 
-export const searchMovies = async (query, { signal } = {}) => {
+export const searchMovies = async (query, { signal, page = 1 } = {}) => {
   try {
     const response = await apiClient.get("/movies/search", {
-      params: { query },
+      params: { query, page },
       signal,
     });
-    return response.data;
+    if (!Array.isArray(response.data)) {
+      throw new Error("Invalid movie search response");
+    }
+    const totalPages = Number(response.headers?.["x-total-pages"]);
+    return {
+      movies: response.data,
+      totalPages: Number.isInteger(totalPages) && totalPages >= 0 ? totalPages : 1,
+    };
   } catch (error) {
     throw normalizeApiError(error);
   }

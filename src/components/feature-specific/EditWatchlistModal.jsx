@@ -46,20 +46,22 @@ const EditWatchlistModal = ({ isOpen, onClose, watchlist, onWatchlistUpdated }) 
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose}>
-      <h2 className="text-center mb-8 font-medium text-2xl text-text-headings">Edit Watchlist</h2>
+    <Modal isOpen={isOpen} onClose={onClose} title="Edit Watchlist">
       <form onSubmit={handleSubmit}>
         <Input
           autoComplete="off"
           label="Watchlist Name"
           type="text"
           name="name"
+          id="edit-watchlist-name"
           value={formData.name}
           onChange={handleChange}
-          maxLength="50"
+          maxLength={100}
         />
         <textarea
           name="description"
+          aria-label="Optional description"
+          maxLength={500}
           value={formData.description}
           onChange={handleChange}
           placeholder="Add an optional description..."

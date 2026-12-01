@@ -37,14 +37,14 @@ const CreateWatchlistModal = ({ isOpen, onClose, onWatchlistCreated }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose}>
-      <h2 className="text-center mb-8 font-medium text-2xl text-text-headings">Create New Watchlist</h2>
+    <Modal isOpen={isOpen} onClose={onClose} title="Create New Watchlist">
       <form onSubmit={handleSubmit}>
         <Input
-          autoFocus
           label="Watchlist Name"
           type="text"
           name="name"
+          id="create-watchlist-name"
+          maxLength={100}
           value={formData.name}
           onChange={handleChange}
           placeholder="e.g., Must-See Romance"
@@ -52,6 +52,8 @@ const CreateWatchlistModal = ({ isOpen, onClose, onWatchlistCreated }) => {
         />
         <textarea
           name="description"
+          aria-label="Optional description"
+          maxLength={500}
           value={formData.description}
           onChange={handleChange}
           placeholder="Add an optional description..."

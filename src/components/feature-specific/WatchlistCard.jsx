@@ -7,6 +7,7 @@ import MoviePoster from "../common/MoviePoster";
 const WatchlistCard = ({ watchlist, index, onDelete, onEdit }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const menuButtonRef = useRef(null);
 
   // close menu when clicking outside
   useEffect(() => {
@@ -119,6 +120,7 @@ const WatchlistCard = ({ watchlist, index, onDelete, onEdit }) => {
         <button
           className="bg-black/50 border border-glass-border text-text-primary rounded-full w-9 h-9 flex justify-center items-center cursor-pointer backdrop-blur-sm transition-all z-10 p-0 text-base hover:bg-netflix-red hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           onClick={handleMenuToggle}
+          ref={menuButtonRef}
           aria-label="More options"
           aria-expanded={isMenuOpen}>
           <FiMoreVertical />
@@ -130,6 +132,7 @@ const WatchlistCard = ({ watchlist, index, onDelete, onEdit }) => {
               aria-label={`Edit ${watchlist.name}`}
               onClick={(e) => {
                 e.preventDefault();
+                menuButtonRef.current?.focus();
                 onEdit(watchlist);
                 setIsMenuOpen(false);
               }}>

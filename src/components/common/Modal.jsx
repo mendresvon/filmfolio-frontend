@@ -1,36 +1,45 @@
-import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useId, useRef } from "react";
 import { FiX } from "react-icons/fi";
 
-const Modal = ({ isOpen, onClose, children }) => {
+const Modal = ({ isOpen, onClose, title, children }) => {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    dialog.querySelector("input")?.focus();
+    return () => dialog.close();
+  }, [isOpen]);
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          className="fixed top-0 left-0 w-full h-full bg-black/70 flex justify-center items-center z-[1000]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}>
-          <motion.div
-            className="bg-glass-bg rounded-2xl p-8 border border-glass-border backdrop-blur-[20px] w-[90%] max-w-[500px] relative"
-            initial={{ y: -50, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -50, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="absolute top-4 right-4 bg-transparent border-none text-text-primary text-2xl cursor-pointer flex p-1 rounded-full transition-all duration-200 hover:bg-white/10 hover:text-text-headings"
-              onClick={onClose}
-            >
-              <FiX />
-            </button>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[90%] max-w-[500px] overflow-y-auto rounded-2xl border border-glass-border bg-[#1e1e1e] p-0 text-text-primary backdrop:bg-black/70"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="relative p-8">
+        <button
+          type="button"
+          aria-label="Close dialog"
+          className="absolute top-4 right-4 rounded-full p-1 text-2xl hover:bg-white/10 focus-visible:outline focus-visible:outline-white"
+          onClick={onClose}
+        >
+          <FiX aria-hidden="true" />
+        </button>
+        <h2 id={titleId} className="mb-8 text-center text-2xl font-medium text-text-headings">{title}</h2>
+        {children}
+      </div>
+    </dialog>
   );
 };
 

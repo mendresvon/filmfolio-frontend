@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -10,6 +10,7 @@ import {
 } from "../api/watchlistService";
 import Loader from "../components/common/Loader";
 import Card from "../components/common/Card";
+import MoviePoster from "../components/common/MoviePoster";
 import {
   FiAlertCircle,
   FiArrowLeft,
@@ -29,13 +30,18 @@ const WatchlistDetailPage = () => {
   const [error, setError] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
+  const [searchResults, setSearchResults] = useState(null);
+  const [searchPage, setSearchPage] = useState(1);
+  const [searchTotalPages, setSearchTotalPages] = useState(null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
-  const [addingMovieId, setAddingMovieId] = useState(null);
+  const [movieChange, setMovieChange] = useState(null);
+  const movieChangeInProgress = useRef(false);
   const [feedback, setFeedback] = useState(null);
 
-  const debouncedSearchQuery = useDebounce(searchQuery, 500);
+  const searchTerm = searchQuery.trim();
+  const debouncedSearchQuery = useDebounce(searchTerm, 500);
 
   useEffect(() => {
     if (!feedback) return undefined;
@@ -60,22 +66,24 @@ const WatchlistDetailPage = () => {
 
   // Cancel the previous request and ignore stale results when the query changes.
   useEffect(() => {
-    const query = debouncedSearchQuery.trim();
-    if (!query) {
-      setSearchResults([]);
+    if (!debouncedSearchQuery || searchTerm !== debouncedSearchQuery) {
+      setSearchResults(null);
       setSearchError(null);
       setIsSearching(false);
       return undefined;
     }
 
     const controller = new AbortController();
-    setSearchResults([]);
+    setSearchResults(null);
     setSearchError(null);
     setIsSearching(true);
 
-    searchMovies(query, { signal: controller.signal })
+    searchMovies(debouncedSearchQuery, { signal: controller.signal, page: searchPage })
       .then((data) => {
-        if (!controller.signal.aborted) setSearchResults(data);
+        if (!controller.signal.aborted) {
+          setSearchResults(data.movies);
+          setSearchTotalPages(data.totalPages);
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
@@ -87,17 +95,18 @@ const WatchlistDetailPage = () => {
       });
 
     return () => controller.abort();
-  }, [debouncedSearchQuery]);
+  }, [debouncedSearchQuery, searchTerm, searchPage, searchAttempt]);
 
-  const hasCurrentSearch = searchQuery.trim() === debouncedSearchQuery.trim();
+  const hasCurrentSearch = searchTerm === debouncedSearchQuery;
 
   const handleAddMovie = async (movie) => {
     const isAlreadyAdded = watchlist.movies.some(
       (watchlistMovie) => String(watchlistMovie.movieId) === String(movie.id)
     );
-    if (isAlreadyAdded || addingMovieId !== null) return;
+    if (isAlreadyAdded || movieChangeInProgress.current) return;
 
-    setAddingMovieId(String(movie.id));
+    movieChangeInProgress.current = true;
+    setMovieChange({ id: String(movie.id), action: "add" });
     try {
       const movieData = {
         movieId: movie.id,
@@ -119,11 +128,16 @@ const WatchlistDetailPage = () => {
         message: err?.msg || err?.message || "Failed to add movie. Please try again.",
       });
     } finally {
-      setAddingMovieId(null);
+      movieChangeInProgress.current = false;
+      setMovieChange(null);
     }
   };
 
   const handleRemoveMovie = async (movieToRemove) => {
+    if (movieChangeInProgress.current) return;
+
+    movieChangeInProgress.current = true;
+    setMovieChange({ id: String(movieToRemove.movieId), action: "remove" });
     try {
       await removeMovieFromWatchlist(id, movieToRemove.movieId);
       setWatchlist((prev) => ({
@@ -134,11 +148,14 @@ const WatchlistDetailPage = () => {
         type: "success",
         message: `Removed “${movieToRemove.movieTitle}” from your list.`,
       });
-    } catch {
+    } catch (err) {
       setFeedback({
         type: "error",
-        message: "Failed to remove movie. Please try again.",
+        message: err?.msg || err?.message || "Failed to remove movie. Please try again.",
       });
+    } finally {
+      movieChangeInProgress.current = false;
+      setMovieChange(null);
     }
   };
 
@@ -169,8 +186,17 @@ const WatchlistDetailPage = () => {
             <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-text-primary opacity-50 text-xl pointer-events-none z-10" />
             <Input
               type="text"
+              name="movie-search"
+              aria-label="Search movies"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const nextQuery = e.target.value;
+                if (nextQuery.trim() !== searchTerm) {
+                  setSearchPage(1);
+                  setSearchTotalPages(null);
+                }
+                setSearchQuery(nextQuery);
+              }}
               placeholder="Search for a movie to add..."
               className="!mb-0"
               style={{ paddingLeft: "3rem" }}
@@ -180,10 +206,19 @@ const WatchlistDetailPage = () => {
         </div>
 
         {hasCurrentSearch && searchError && (
-          <p className="mb-8 text-center text-error" role="alert">{searchError}</p>
+          <div className="mb-8 text-center">
+            <p className="text-error" role="alert">{searchError}</p>
+            <button type="button" className="mt-2 underline" onClick={() => setSearchAttempt((attempt) => attempt + 1)}>
+              Try again
+            </button>
+          </div>
         )}
 
-        {hasCurrentSearch && searchResults.length > 0 && (
+        {hasCurrentSearch && searchResults?.length === 0 && (
+          <p className="mb-8 text-center" role="status">No movies found.</p>
+        )}
+
+        {hasCurrentSearch && Boolean(searchResults?.length) && (
           <>
             <h2 className="text-2xl max-md:text-xl font-medium text-text-headings mb-8 pb-4 border-b border-glass-border">Search Results</h2>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] max-md:grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-6 max-md:gap-4 mb-12 pb-8 border-b border-glass-border">
@@ -191,18 +226,14 @@ const WatchlistDetailPage = () => {
                 const isAdded = watchlist.movies.some(
                   (watchlistMovie) => String(watchlistMovie.movieId) === String(movie.id)
                 );
-                const isAdding = addingMovieId === String(movie.id);
+                const isAdding = movieChange?.action === "add" && movieChange.id === String(movie.id);
 
                 return (
                   <div key={movie.id} className="relative rounded-lg overflow-hidden transition-all duration-300 cursor-pointer hover:scale-105 hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)] group">
-                    <img
-                      src={
-                        movie.posterPath
-                          ? `https://image.tmdb.org/t/p/w500${movie.posterPath}`
-                          : "https://via.placeholder.com/500x750?text=No+Image"
-                      }
-                      alt={movie.title}
-                      className="w-full h-auto block"
+                    <MoviePoster
+                      path={movie.posterPath}
+                      title={movie.title}
+                      className="w-full aspect-[2/3] object-cover"
                     />
                     <div className="absolute bottom-0 left-0 right-0 py-4 px-2 bg-gradient-to-t from-black/95 via-black/50 to-transparent flex justify-between items-end opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 [@media(any-pointer:coarse)]:opacity-100">
                       <h3 className="text-white text-sm font-medium m-0 leading-tight">{movie.title}</h3>
@@ -210,7 +241,7 @@ const WatchlistDetailPage = () => {
                         type="button"
                         aria-label={isAdded ? `${movie.title} is already in this list` : `Add ${movie.title} to this list`}
                         aria-busy={isAdding}
-                        disabled={isAdded || isAdding || addingMovieId !== null}
+                        disabled={isAdded || Boolean(movieChange)}
                         className={`min-h-11 min-w-11 inline-flex items-center justify-center rounded-full border border-white/40 bg-black/40 text-2xl cursor-pointer transition-all shrink-0 ml-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-default ${isAdded ? "text-[#4ade80]" : "text-white/80 hover:text-[#4ade80] hover:scale-110"}`}
                         onClick={() => handleAddMovie(movie)}
                       >
@@ -224,6 +255,18 @@ const WatchlistDetailPage = () => {
           </>
         )}
 
+        {hasCurrentSearch && (searchPage > 1 || searchTotalPages > 1) && (
+          <nav aria-label="Movie search pages" className="mb-8 flex items-center justify-center gap-4">
+            <button type="button" disabled={isSearching || searchPage === 1} onClick={() => setSearchPage(searchPage - 1)} className="rounded-lg border border-glass-border px-3 py-2 disabled:opacity-40">
+              Previous
+            </button>
+            <span>Page {searchPage}</span>
+            <button type="button" disabled={isSearching || searchPage >= searchTotalPages} onClick={() => setSearchPage(searchPage + 1)} className="rounded-lg border border-glass-border px-3 py-2 disabled:opacity-40">
+              Next
+            </button>
+          </nav>
+        )}
+
         <h2 className="text-2xl max-md:text-xl font-medium text-text-headings mb-8 pb-4 border-b border-glass-border">Movies in this list</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] max-md:grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-6 max-md:gap-4">
           {watchlist.movies.length > 0 ? (
@@ -234,21 +277,19 @@ const WatchlistDetailPage = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}>
-                <img
-                  src={
-                    movie.posterPath
-                      ? `https://image.tmdb.org/t/p/w500${movie.posterPath}`
-                      : "https://via.placeholder.com/500x750?text=No+Image"
-                  }
-                  alt={movie.movieTitle}
-                  className="w-full h-auto block"
+                <MoviePoster
+                  path={movie.posterPath}
+                  title={movie.movieTitle}
+                  className="w-full aspect-[2/3] object-cover"
                 />
                 <div className="absolute bottom-0 left-0 right-0 py-4 px-2 bg-gradient-to-t from-black/95 via-black/50 to-transparent flex justify-between items-end opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 [@media(any-pointer:coarse)]:opacity-100">
                   <h3 className="text-white text-sm font-medium m-0 leading-tight">{movie.movieTitle}</h3>
                   <button
                     type="button"
                     aria-label={`Remove ${movie.movieTitle} from this list`}
-                    className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-full border border-white/40 bg-black/40 text-2xl text-white/80 cursor-pointer transition-all shrink-0 ml-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white hover:text-[#f87171] hover:scale-110"
+                    disabled={Boolean(movieChange)}
+                    aria-busy={movieChange?.action === "remove" && movieChange.id === String(movie.movieId)}
+                    className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-full border border-white/40 bg-black/40 text-2xl text-white/80 cursor-pointer transition-all shrink-0 ml-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white hover:text-[#f87171] hover:scale-110 disabled:opacity-50"
                     onClick={() => handleRemoveMovie(movie)}
                   >
                     <FiMinusCircle aria-hidden="true" />

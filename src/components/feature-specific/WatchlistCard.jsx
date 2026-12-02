@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FiEdit3, FiTrash2, FiMoreVertical } from "react-icons/fi";
+import MoviePoster from "../common/MoviePoster";
 
 const WatchlistCard = ({ watchlist, index, onDelete, onEdit }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -29,10 +30,10 @@ const WatchlistCard = ({ watchlist, index, onDelete, onEdit }) => {
       return (
         <div className="absolute top-0 left-0 w-full h-full grid grid-cols-2 grid-rows-2">
           {coverItems.map((item) => (
-            <img
+            <MoviePoster
               key={item._id}
-              src={`https://image.tmdb.org/t/p/w500${item.posterPath}`}
-              alt={item.movieTitle}
+              path={item.posterPath}
+              title={item.movieTitle}
               className="w-full h-full object-cover"
             />
           ))}
@@ -42,9 +43,9 @@ const WatchlistCard = ({ watchlist, index, onDelete, onEdit }) => {
     // otherwise just show the first poster we have
     else if (movies.length > 0) {
       return (
-        <img
-          src={`https://image.tmdb.org/t/p/w500${movies[0].posterPath}`}
-          alt={watchlist.name}
+        <MoviePoster
+          path={movies[0].posterPath}
+          title={movies[0].movieTitle}
           className="absolute top-0 left-0 w-full h-full object-cover"
         />
       );

@@ -32,7 +32,7 @@ npm ci
 npm run dev      # http://localhost:5173
 npm run build
 npm run lint
-npm test         # node --test: API client and token expiry tests
+npm test         # node --test: colocated *.test.js files in src/api and src/auth
 ```
 
 Vite proxies `/api` to `localhost:3001` in both `dev` and `preview`. To use another API, set `VITE_API_URL` (including the `/api` suffix) in `.env.local` or in the build environment.

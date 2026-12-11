@@ -1,48 +1,42 @@
-# FilmFolio: Frontend
+# FilmFolio Frontend
 
-React single-page app for [FilmFolio](https://github.com/mendresvon/filmfolio), a movie discovery and watchlist manager. This repo is the client half; see the [backend](https://github.com/mendresvon/filmfolio-backend) for the API and the [parent project](https://github.com/mendresvon/filmfolio) for the full-stack overview.
+React and Vite client for [FilmFolio](https://github.com/mendresvon/FilmFolio), a movie watchlist app with TMDB search. The parent repo has the full project overview, architecture and engineering notes. The API is in [filmfolio-backend](https://github.com/mendresvon/filmfolio-backend).
 
-![React](https://img.shields.io/badge/React-19.1-61DAFB?style=flat&logo=react&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=flat&logo=vite&logoColor=white)
-![React Router](https://img.shields.io/badge/React_Router-7.8-CA4245?style=flat&logo=reactrouter&logoColor=white)
+Live at [filmfolio-mu.vercel.app](https://filmfolio-mu.vercel.app/).
 
-## What It Does
+## What it does
 
-- User authentication (login/register) against the FilmFolio API, with JWT stored client-side and decoded via `jwt-decode`
-- Protected routing: dashboard and watchlist detail pages redirect to login when unauthenticated
-- Movie search and watchlist management backed by the TMDB API through the backend
-- Route-transition animations with Framer Motion and a typewriter-style intro with `react-type-animation`
+- Register and log in against the backend. The JWT is kept in `localStorage`, decoded with `jwt-decode`, and the session is cleared when the token expires.
+- `/dashboard` lists the user's watchlists, where they can create, rename and delete them. `/watchlist/:id` shows one list's posters and has the movie search. Both routes redirect to login when signed out.
+- Search waits until typing has paused for 500 ms (`useDebounce`), and each new term aborts the previous request with an `AbortController`. A Playwright benchmark in the parent repo measured 85.8% fewer search requests than the same build without the debounce.
+- A movie is added to or removed from the list after the API confirms the change. While a change is in flight, further changes are blocked.
 
-## Structure
+## Project layout
 
 ```
 src/
-├── api/            # Axios client + backend API calls
-├── components/
-│   ├── layout/     # Header, protected-route guard, animated page transitions
-│   ├── common/      # Shared UI primitives
-│   └── feature-specific/
-├── context/        # AuthContext (JWT session state)
-├── hooks/          # useAuth and friends
-└── pages/          # HomePage, LoginPage, RegisterPage, DashboardPage, WatchlistDetailPage
+  api/         Axios client (adds the Bearer token), auth, watchlist and search calls
+  auth/        token expiry helper
+  context/     AuthContext session state
+  hooks/       useAuth, useDebounce
+  components/  common UI, layout (header, protected route, page transitions), watchlist modals and cards
+  pages/       Home, Login, Register, Dashboard, WatchlistDetail
 ```
 
-## Running Locally
+## Running locally
 
-Requires the [backend](https://github.com/mendresvon/filmfolio-backend) running (default `http://localhost:3001`).
-Use Node.js 24 LTS. With nvm, run `nvm install` to select the version in `.nvmrc`.
+Requires Node.js 24 (`nvm install` reads `.nvmrc`) and the [backend](https://github.com/mendresvon/filmfolio-backend) running on `http://localhost:3001`.
 
 ```bash
 npm ci
-npm run dev
+npm run dev      # http://localhost:5173
+npm run build
+npm run lint
+npm test         # node --test: API client and token expiry tests
 ```
 
-Open `http://localhost:5173`. Vite forwards `/api` requests to the local backend. To use another API, set `VITE_API_URL` in `.env.local` or in the environment that builds the app. Include the `/api` suffix.
+Vite proxies `/api` to `localhost:3001` in both `dev` and `preview`. To use another API, set `VITE_API_URL` (including the `/api` suffix) in `.env.local` or in the build environment.
 
-The [public deployment](https://filmfolio-mu.vercel.app/) uses the Cloud Run API by default. For Vercel previews, set `VITE_API_URL` to a staging API in the Preview environment. Each deployed preview uses its own environment setting.
+## Deployment
 
-```bash
-npm run build     # production build
-npm run lint       # ESLint
-npm test           # API and session unit tests
-```
+Vercel builds and hosts the app. `vercel.json` rewrites non-file routes to `index.html` so client-side routes load directly. When no `VITE_API_URL` is set, a build served from `filmfolio-mu.vercel.app` calls the Cloud Run API, and any other origin calls `/api`. For Vercel preview builds, set `VITE_API_URL` to a staging API.
